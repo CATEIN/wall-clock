@@ -58,7 +58,8 @@ tools/build_settings_page.py packs the page into settings_page.js (--preview PLA
 tools/emu_shots.sh           (WSL) build, install on an emulator, screenshots into build/shots
 tools/emu_settings.sh        (WSL) send settings to the emulator and screenshot, e.g. YAW=-45 PITCH=-20
 tools/store_shots.sh         (WSL) store screenshots and GIF frames for every watch into build/shots
-tools/store_art.py           store/screenshots, icons and banner from those shots
+tools/store_art.py           store/screenshots and icons from those shots
+tools/banner.py              store/banner.png, drawn with the face's 3D model (headless Edge)
 store/                       app store listing text, icons, banner, screenshots and GIFs
 ```
 
@@ -74,7 +75,8 @@ pebble install --phone <phone IP>
 ## Publishing
 
 `store/listing.md` has the name, description and release notes. To regenerate the store art, run
-`tools/store_shots.sh` in WSL, then `python -I tools/store_art.py`. To upload with the store's CLI:
+`tools/store_shots.sh` in WSL, then `python -I tools/store_art.py` and
+`python -I tools/banner.py`. To upload with the store's CLI:
 
 ```sh
 cd wall_clock
