@@ -1,0 +1,11 @@
+# Pebble build output
+wall_clock/build/
+*.pbw
+.lock-waf*
+node_modules/
+
+# Local working files (screenshots, settings previews)
+build/
+
+__pycache__/
+*.pyc

@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall Clock</title>
+<!--
+  Settings page for Wall Clock. tools/build_settings_page.py packs this file into
+  src/pkjs/settings_page.js; index.js fills in the placeholders at the top of the script (saved
+  settings, defaults, platform) and opens it as a data: URL. Choices go back through
+  "pebblejs://close#". The preview draws the same model as src/c/main.c; keep the two in step.
+-->
+<style>
+  :root { --bg: #f4f4f2; --card: #fff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e2e2e0;
+          --accent: #d33; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; }
+  body { margin: 0; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 14px 16px 10px;
+           border-bottom: 1px solid var(--line); text-align: center; }
+  h1 { font-size: 17px; margin: 0 0 10px; }
+  #preview { image-rendering: pixelated; border-radius: 14px; background: #000; touch-action: none;
+             cursor: grab; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  #preview.round { border-radius: 50%; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  main { padding: 6px 12px 90px; max-width: 520px; margin: 0 auto; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       margin: 18px 6px 6px; font-weight: 600; }
+  .card { background: var(--card); border-radius: 12px; border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+         padding: 11px 14px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row.slider { display: block; }
+  .row.slider .top { display: flex; justify-content: space-between; }
+  .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: var(--ink); }
+  select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line);
+           background: #fff; }
+  .swatch { width: 44px; height: 28px; border-radius: 8px; border: 1px solid rgba(0,0,0,.25);
+            padding: 0; cursor: pointer; }
+  .palette { display: none; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 0 14px 12px; }
+  .palette.open { display: grid; }
+  .palette button { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgba(0,0,0,.2);
+                    cursor: pointer; padding: 0; }
+  .palette button.on { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .presets { display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px; }
+  .presets button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 20px;
+                    padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+                    display: flex; align-items: center; gap: 6px; }
+  .presets i { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+               border: 1px solid rgba(0,0,0,.25); }
+  .toggle { width: 22px; height: 22px; accent-color: var(--ink); }
+  .link { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px;
+          text-decoration: underline; cursor: pointer; padding: 10px 14px; }
+  .pair label { display: flex; align-items: center; gap: 10px; font-size: 13px;
+                color: var(--muted); }
+  .pair label span { width: 34px; }
+  .pair input { flex: 1; }
+  .sub { padding: 0 14px 10px 14px; }
+  .sub .row { padding-left: 0; padding-right: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 20px;
+                  padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .note { color: var(--muted); font-size: 12px; padding: 6px 6px 0; }
+  #try { margin: 4px 14px 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--ink);
+         background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px;
+           background: linear-gradient(transparent, var(--bg) 30%); }
+  #save { display: block; width: 100%; max-width: 520px; margin: 0 auto; padding: 14px;
+          border: 0; border-radius: 12px; background: var(--ink); color: #fff; font: inherit;
+          font-weight: 600; font-size: 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wall Clock</h1>
+  <canvas id="preview"></canvas>
+  <div class="hint">Drag the preview to change the viewing angle</div>
+</header>
+
+<main>
+  <h2>View</h2>
+  <div class="card" id="view"></div>
+  <button class="link" id="reset-view">Reset view</button>
+
+  <h2>Colours</h2>
+  <div class="card">
+    <div class="presets" id="presets"></div>
+    <div id="colors"></div>
+  </div>
+
+  <h2>Shuffle</h2>
+  <div class="card">
+    <div class="row">
+      <span>Shuffle the look</span>
+      <select id="shuffle_every">
+        <option value="0">Off</option>
+        <option value="1">Every minute</option>
+        <option value="5">Every 5 minutes</option>
+        <option value="30">Every 30 minutes</option>
+        <option value="60">Every hour</option>
+      </select>
+    </div>
+    <div id="shuffle-body">
+      <div id="parts"></div>
+      <button id="try">Try a shuffle</button>
+    </div>
+  </div>
+  <div class="note" id="shuffle-note">Parts that aren't shuffled keep the settings above.</div>
+
+  <h2>Details</h2>
+  <div class="card">
+    <div class="row">
+      <span>Numbers</span>
+      <select id="numerals">
+        <option value="2">1 to 12</option>
+        <option value="1">12, 3, 6, 9</option>
+        <option value="0">None</option>
+      </select>
+    </div>
+    <div class="row"><span>Minute ticks</span><input type="checkbox" class="toggle" id="ticks"></div>
+    <div class="row"><span>Second hand</span><input type="checkbox" class="toggle" id="seconds"></div>
+    <div class="row" id="shadow-row"><span>Shadows</span><input type="checkbox" class="toggle" id="shadow"></div>
+  </div>
+</main>
+
+<footer><button id="save">Save</button></footer>
+
+<script>
+var SETTINGS = __SETTINGS__;
+var DEFAULTS = __DEFAULTS__;
+var PLATFORM = __PLATFORM__;
+
+var SCREENS = {
+  basalt: { w: 144, h: 168, color: true, round: false },
+  chalk: { w: 180, h: 180, color: true, round: true },
+  diorite: { w: 144, h: 168, color: false, round: false },
+  emery: { w: 200, h: 228, color: true, round: false },
+  flint: { w: 144, h: 168, color: false, round: false },
+  gabbro: { w: 260, h: 260, color: true, round: true }
+};
+var SCREEN = SCREENS[PLATFORM] || SCREENS.emery;
+var s = JSON.parse(JSON.stringify(SETTINGS));
+
+// ----- Pebble colours (argb bytes, 0b11rrggbb) -----
+function rgb(argb) {
+  var l = [0, 85, 170, 255];
+  return 'rgb(' + l[(argb >> 4) & 3] + ',' + l[(argb >> 2) & 3] + ',' + l[argb & 3] + ')';
+}
+function chan(c) { return [(c >> 4) & 3, (c >> 2) & 3, c & 3]; }
+function bw(c) { var k = chan(c); return (k[0] * 3 + k[1] * 6 + k[2]) >= 15 ? 0xFF : 0xC0; }
+function color(c) { return SCREEN.color ? (c | 0xC0) : bw(c); }
+function shade(c, d) {
+  if (!SCREEN.color) return c;
+  var k = chan(c).map(function(v) { return Math.max(0, Math.min(3, v + d)); });
+  return 0xC0 | k[0] << 4 | k[1] << 2 | k[2];
+}
+function lum(c) { var k = chan(c); return k[0] + k[1] + k[2]; }
+
+// ----- The model, as in main.c -----
+var N = 60, R_OUT = 1, R_IN = 0.92, Z_FRONT = 0.14, Z_FACE = 0.07;
+var LX = -0.5, LY = 0.6, SH_X = 0.81, SH_Y = -0.97;
+var SIN = [], COS = [];
+for (var i = 0; i < N; i++) { SIN.push(Math.sin(i * 2 * Math.PI / N)); COS.push(Math.cos(i * 2 * Math.PI / N)); }
+
+var DIGITS = [
+  [[6,0, 14,0, 20,8, 20,32, 14,40, 6,40, 0,32, 0,8, 6,0]],
+  [[4,32, 10,40, 10,0]],
+  [[0,32, 6,40, 14,40, 20,32, 20,26, 0,0, 20,0]],
+  [[0,34, 6,40, 14,40, 20,34, 20,27, 14,21, 7,21], [14,21, 20,15, 20,6, 14,0, 6,0, 0,6]],
+  [[15,0, 15,40, 0,12, 20,12]],
+  [[19,40, 2,40, 0,21, 8,25, 14,25, 20,19, 20,6, 14,0, 6,0, 0,6]],
+  [[18,36, 12,40, 7,40, 0,30, 0,8, 6,0, 14,0, 20,7, 20,16, 14,23, 6,23, 0,16]],
+  [[0,40, 20,40, 8,0]],
+  [[10,22, 3,26, 3,35, 8,40, 12,40, 17,35, 17,26, 10,22, 1,16, 1,6, 7,0, 13,0, 19,6, 19,16, 10,22]],
+  [[2,4, 8,0, 13,0, 20,10, 20,32, 14,40, 6,40, 0,33, 0,24, 6,17, 14,17, 20,24]]
+];
+var HOUR_HAND = [[-0.12, -0.042], [0.50, -0.030], [0.50, 0.030], [-0.12, 0.042]];
+var MINUTE_HAND = [[-0.14, -0.034], [0.80, -0.018], [0.80, 0.018], [-0.14, 0.034]];
+
+function render(ctx, W, H, look) {
+  var s = look;
+  var cam = {};
+  var ya = s.yaw * Math.PI / 180, pa = s.pitch * Math.PI / 180;
+  cam.cyw = Math.cos(ya); cam.syw = Math.sin(ya); cam.cpt = Math.cos(pa); cam.spt = Math.sin(pa);
+  cam.d = 10.8 - 0.8 * s.persp;
+  cam.k0 = (SCREEN.round ? 0.40 : 0.44) * Math.min(W, H) * s.zoom / 100;
+  cam.f = cam.k0 * cam.d;
+  cam.cx = W / 2 + s.pan_x * W / 100;
+  cam.cy = H / 2 - s.pan_y * H / 100;
+
+  function rot(p) {
+    var x1 = p[0] * cam.cyw - p[2] * cam.syw, z1 = p[0] * cam.syw + p[2] * cam.cyw;
+    return [x1, p[1] * cam.cpt - z1 * cam.spt, p[1] * cam.spt + z1 * cam.cpt];
+  }
+  function proj(p) {
+    var c = rot(p), k = cam.f / (cam.d - c[2]);
+    return [Math.round(cam.cx + c[0] * k), Math.round(cam.cy - c[1] * k)];
+  }
+  function facing(p, n) {
+    var c = rot(p), m = rot(n);
+    return -m[0] * c[0] - m[1] * c[1] + m[2] * (cam.d - c[2]) > 0;
+  }
+  function ring(i, r, z) { i %= N; return [r * SIN[i], r * COS[i], z]; }
+  function fill(pts, c) {
+    ctx.fillStyle = rgb(c);
+    ctx.beginPath();
+    pts.forEach(function(p, j) { j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+    ctx.closePath();
+    ctx.fill();
+  }
+  function line(a, b, w, c) {
+    ctx.strokeStyle = rgb(c); ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  function line3(a, b, w, c) { line(proj(a), proj(b), w, c); }
+  function disc(x, y, z, r, step, c) {
+    var pts = [];
+    for (var i = 0; i < N; i += step) pts.push(proj([x + r * SIN[i], y + r * COS[i], z]));
+    fill(pts, c);
+  }
+  function px(u, lo) { return Math.max(lo, Math.round(u * cam.k0)); }
+
+  function rimWall(r, z0, z1, dir) {
+    var state = [], i, start = -1;
+    for (i = 0; i < N; i++) {
+      var j = (i + 1) % N, n = [dir * (SIN[i] + SIN[j]), dir * (COS[i] + COS[j]), 0];
+      var mid = [dir * n[0] * 0.5 * r, dir * n[1] * 0.5 * r, (z0 + z1) * 0.5];
+      state.push(!facing(mid, n) ? 0 : n[0] * LX + n[1] * LY > 0 ? 1 : 2);
+    }
+    for (i = 0; i < N; i++) { if (state[i] !== state[(i + N - 1) % N]) { start = i; break; } }
+    for (var k = 0; k < N;) {
+      var a = ((start < 0 ? 0 : start) + k) % N, len = 1;
+      var maxLen = start < 0 ? N / 2 : N - k;
+      while (len < maxLen && state[(a + len) % N] === state[a]) len++;
+      if (state[a]) {
+        var pts = [];
+        for (i = a; i <= a + len; i++) pts.push(proj(ring(i, r, z1)));
+        for (i = a + len; i >= a; i--) pts.push(proj(ring(i, r, z0)));
+        fill(pts, state[a] === 1 ? sideLit : sideDark);
+      }
+      k += len;
+    }
+  }
+
+  var wall = color(s.wall), rim = color(s.rim), face = color(s.face);
+  var marks = color(s.marks), hands = color(s.hands), second = color(s.second);
+  var shadows = SCREEN.color && s.shadow;
+  var dark = lum(rim) <= 4;
+  var sideLit = shade(rim, dark ? 1 : -1), sideDark = shade(rim, dark ? 0 : -2);
+  var highlight = shade(rim, dark ? 2 : 1);
+  var i, j, n, mid, pts;
+
+  ctx.fillStyle = rgb(wall);
+  ctx.fillRect(0, 0, W, H);
+  if (shadows) {
+    var ox = SH_X * Z_FRONT, oy = SH_Y * Z_FRONT;
+    pts = [];
+    for (i = 0; i < N; i++) {
+      var p = ring(i, R_OUT, 0);
+      if (ox * SIN[i] + oy * COS[i] > 0) { p[0] += ox; p[1] += oy; }
+      pts.push(proj(p));
+    }
+    fill(pts, shade(wall, -1));
+  }
+  rimWall(R_OUT, 0, Z_FRONT, 1);
+  disc(0, 0, Z_FACE, R_IN, 1, face);
+  rimWall(R_IN, Z_FACE, Z_FRONT, -1);
+  if (s.ticks) {
+    for (i = 0; i < N; i++) {
+      var hr = i % 5 === 0;
+      line3(ring(i, hr ? 0.77 : 0.83, Z_FACE), ring(i, 0.87, Z_FACE),
+            hr ? px(0.032, 1) : px(0.012, 1), marks);
+    }
+  }
+  if (s.numerals) {
+    var nw = px(0.026, 1), sc = 0.2 / 40;
+    for (var num = 1; num <= 12; num++) {
+      if (s.numerals !== 2 && num % 3) continue;
+      var digits = num >= 10 ? [Math.floor(num / 10), num % 10] : [num];
+      var cx = 0.62 * SIN[(num * 5) % N], cy = 0.62 * COS[(num * 5) % N];
+      var x0 = -(digits.length * 20 + (digits.length - 1) * 8) / 2;
+      digits.forEach(function(d) {
+        DIGITS[d].forEach(function(stroke) {
+          for (var k = 2; k < stroke.length; k += 2) {
+            line3([cx + (x0 + stroke[k - 2]) * sc, cy + (stroke[k - 1] - 20) * sc, Z_FACE],
+                  [cx + (x0 + stroke[k]) * sc, cy + (stroke[k + 1] - 20) * sc, Z_FACE], nw, marks);
+          }
+        });
+        x0 += 28;
+      });
+    }
+  }
+
+  var now = new Date();
+  var sec = s.seconds ? now.getSeconds() : 0;
+  var aHour = ((now.getHours() % 12) * 60 + now.getMinutes()) / 720 * 2 * Math.PI;
+  var aMin = (now.getMinutes() * 60 + sec) / 3600 * 2 * Math.PI;
+  var faceShadow = shade(face, -1);
+  var zHour = Z_FACE + 0.012, zMin = Z_FACE + 0.022, zSec = Z_FACE + 0.032;
+  function handPts(shape, a, dx, dy, z) {
+    var sa = Math.sin(a), ca = Math.cos(a);
+    return shape.map(function(q) {
+      return proj([q[0] * sa + q[1] * ca + dx, q[0] * ca - q[1] * sa + dy, z]);
+    });
+  }
+  function hand(shape, a, z) {
+    var h = z - Z_FACE;
+    if (shadows) fill(handPts(shape, a, SH_X * h, SH_Y * h, Z_FACE), faceShadow);
+    fill(handPts(shape, a, 0, 0, z), hands);
+  }
+  hand(HOUR_HAND, aHour, zHour);
+  hand(MINUTE_HAND, aMin, zMin);
+  disc(0, 0, zMin, 0.045, 5, hands);
+  if (s.seconds) {
+    var aSec = now.getSeconds() / 60 * 2 * Math.PI, sa = Math.sin(aSec), ca = Math.cos(aSec);
+    var sw = px(0.012, 1);
+    var secLine = function(dx, dy, z, c) {
+      line3([-0.2 * sa + dx, -0.2 * ca + dy, z], [0.84 * sa + dx, 0.84 * ca + dy, z], sw, c);
+    };
+    if (shadows) secLine(SH_X * (zSec - Z_FACE), SH_Y * (zSec - Z_FACE), Z_FACE, faceShadow);
+    secLine(0, 0, zSec, second);
+    disc(0, 0, zSec, 0.028, 5, second);
+  }
+  for (var q = 0; q < 4; q++) {
+    pts = [];
+    var i0 = q * N / 4;
+    for (i = i0; i <= i0 + N / 4 + 1; i++) pts.push(proj(ring(i, R_OUT, Z_FRONT)));
+    for (i = i0 + N / 4 + 1; i >= i0; i--) pts.push(proj(ring(i, R_IN, Z_FRONT)));
+    fill(pts, rim);
+  }
+  if (SCREEN.color) {
+    for (i = 0; i < N; i++) {
+      j = i + 1;
+      if ((SIN[i] + SIN[j % N]) * LX + (COS[i] + COS[j % N]) * LY > 0.9) {
+        line3(ring(i, R_OUT - 0.012, Z_FRONT), ring(j, R_OUT - 0.012, Z_FRONT), 1, highlight);
+      }
+    }
+  }
+}
+
+// ----- Preview -----
+var canvas = document.getElementById('preview');
+// Shown at most 250 px tall so the controls stay in view under it.
+var SCALE = Math.min(2, 250 / SCREEN.h, (window.innerWidth - 32) / SCREEN.w);
+canvas.width = SCREEN.w * 2;
+canvas.height = SCREEN.h * 2;
+canvas.style.width = Math.round(SCREEN.w * SCALE) + 'px';
+canvas.style.height = Math.round(SCREEN.h * SCALE) + 'px';
+if (SCREEN.round) canvas.classList.add('round');
+var pctx = canvas.getContext('2d');
+var shuffled = null;  // a shuffled look being tried in the preview
+function paint() {
+  pctx.setTransform(2, 0, 0, 2, 0, 0);
+  render(pctx, SCREEN.w, SCREEN.h, shuffled || s);
+}
+function draw() {  // after a change: show the settings themselves
+  shuffled = null;
+  paint();
+}
+setInterval(paint, 1000);
+
+// Drag to look around.
+var drag = null;
+canvas.addEventListener('pointerdown', function(e) {
+  drag = { x: e.clientX, y: e.clientY, yaw: s.yaw, pitch: s.pitch };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', function(e) {
+  if (!drag) return;
+  set('yaw', drag.yaw - Math.round((e.clientX - drag.x) * 0.6));
+  set('pitch', drag.pitch + Math.round((e.clientY - drag.y) * 0.6));
+});
+['pointerup', 'pointercancel'].forEach(function(t) {
+  canvas.addEventListener(t, function() { drag = null; });
+});
+
+// ----- Controls -----
+var SLIDERS = [
+  { key: 'yaw', label: 'Left / right angle', min: -70, max: 70, fmt: function(v) {
+      return v === 0 ? 'Straight on' : Math.abs(v) + '° from the ' + (v > 0 ? 'right' : 'left'); } },
+  { key: 'pitch', label: 'Up / down angle', min: -70, max: 70, fmt: function(v) {
+      return v === 0 ? 'Level' : Math.abs(v) + '° from ' + (v > 0 ? 'above' : 'below'); } },
+  { key: 'zoom', label: 'Size', min: 50, max: 150, fmt: function(v) { return v + '%'; } },
+  { key: 'pan_x', label: 'Horizontal position', min: -40, max: 40, fmt: function(v) {
+      return v === 0 ? 'Centre' : Math.abs(v) + '% ' + (v > 0 ? 'right' : 'left'); } },
+  { key: 'pan_y', label: 'Vertical position', min: -40, max: 40, fmt: function(v) {
+      return v === 0 ? 'Centre' : Math.abs(v) + '% ' + (v > 0 ? 'up' : 'down'); } },
+  { key: 'persp', label: 'Perspective', min: 1, max: 10, fmt: function(v) {
+      return v <= 2 ? 'Flat' : v >= 9 ? 'Strong' : String(v); } }
+];
+var COLORS = [
+  { key: 'wall', label: 'Wall' },
+  { key: 'rim', label: 'Clock frame' },
+  { key: 'face', label: 'Clock face' },
+  { key: 'marks', label: 'Numbers & ticks' },
+  { key: 'hands', label: 'Hour & minute hands' },
+  { key: 'second', label: 'Second hand' }
+];
+var PRESETS = [
+  { name: 'Classic', wall: 0xEF, rim: 0xC0, face: 0xFF, marks: 0xC0, hands: 0xC0, second: 0xF0 },
+  { name: 'Silver', wall: 0xEB, rim: 0xEA, face: 0xFF, marks: 0xD5, hands: 0xD5, second: 0xF4 },
+  { name: 'Night', wall: 0xC1, rim: 0xD5, face: 0xC0, marks: 0xFF, hands: 0xFF, second: 0xF8 },
+  { name: 'School', wall: 0xFE, rim: 0xC0, face: 0xFF, marks: 0xC0, hands: 0xC0, second: 0xF0 },
+  { name: 'Brass', wall: 0xD6, rim: 0xE4, face: 0xFE, marks: 0xC0, hands: 0xC0, second: 0xE0 },
+  { name: 'Mint', wall: 0xEE, rim: 0xFF, face: 0xFF, marks: 0xC6, hands: 0xC6, second: 0xF4 }
+];
+var BW_PRESETS = [
+  { name: 'Light', wall: 0xFF, rim: 0xC0, face: 0xFF, marks: 0xC0, hands: 0xC0, second: 0xC0 },
+  { name: 'Dark', wall: 0xC0, rim: 0xFF, face: 0xC0, marks: 0xFF, hands: 0xFF, second: 0xFF }
+];
+
+var sliderEls = {};
+var view = document.getElementById('view');
+SLIDERS.forEach(function(d) {
+  var row = document.createElement('div');
+  row.className = 'row slider';
+  row.innerHTML = '<div class="top"><span>' + d.label + '</span><span class="val"></span></div>' +
+    '<input type="range" min="' + d.min + '" max="' + d.max + '" step="1">';
+  var input = row.querySelector('input'), val = row.querySelector('.val');
+  input.addEventListener('input', function() { set(d.key, Number(input.value)); });
+  sliderEls[d.key] = { input: input, val: val, d: d };
+  view.appendChild(row);
+});
+
+function set(key, v) {
+  var el = sliderEls[key];
+  if (el) {
+    v = Math.max(el.d.min, Math.min(el.d.max, v));
+    el.input.value = v;
+    el.val.textContent = el.d.fmt(v);
+  }
+  s[key] = v;
+  draw();
+}
+
+document.getElementById('reset-view').addEventListener('click', function() {
+  ['yaw', 'pitch', 'zoom', 'pan_x', 'pan_y', 'persp'].forEach(function(k) { set(k, DEFAULTS[k]); });
+});
+
+var PALETTE = [];
+if (SCREEN.color) { for (var c = 0xC0; c <= 0xFF; c++) PALETTE.push(c); }
+else PALETTE = [0xC0, 0xFF];
+
+var colorRows = {};
+var colorsEl = document.getElementById('colors');
+COLORS.forEach(function(d) {
+  var wrap = document.createElement('div');
+  wrap.innerHTML = '<div class="row"><span>' + d.label + '</span>' +
+    '<button class="swatch" aria-label="Choose ' + d.label.toLowerCase() + ' colour"></button></div>' +
+    '<div class="palette"></div>';
+  wrap.firstChild.style.borderTop = '1px solid var(--line)';
+  var sw = wrap.querySelector('.swatch'), pal = wrap.querySelector('.palette');
+  PALETTE.forEach(function(c) {
+    var b = document.createElement('button');
+    b.style.background = rgb(c);
+    b.dataset.c = c;
+    b.addEventListener('click', function() { setColor(d.key, c); pal.classList.remove('open'); });
+    pal.appendChild(b);
+  });
+  sw.addEventListener('click', function() {
+    var open = pal.classList.contains('open');
+    document.querySelectorAll('.palette').forEach(function(p) { p.classList.remove('open'); });
+    if (!open) pal.classList.add('open');
+  });
+  colorRows[d.key] = { sw: sw, pal: pal };
+  colorsEl.appendChild(wrap);
+});
+
+function setColor(key, c) {
+  s[key] = c;
+  var r = colorRows[key];
+  r.sw.style.background = rgb(color(c));
+  r.pal.querySelectorAll('button').forEach(function(b) {
+    b.classList.toggle('on', Number(b.dataset.c) === color(c));
+  });
+  draw();
+}
+
+var presetsEl = document.getElementById('presets');
+(SCREEN.color ? PRESETS : BW_PRESETS).forEach(function(p) {
+  var b = document.createElement('button');
+  b.innerHTML = '<i style="background:' + rgb(p.wall) + '"></i><i style="background:' + rgb(p.face) +
+    ';border-color:' + rgb(p.rim) + ';border-width:2px"></i>' + p.name;
+  b.addEventListener('click', function() {
+    COLORS.forEach(function(d) { setColor(d.key, p[d.key]); });
+  });
+  presetsEl.appendChild(b);
+});
+
+var numeralsEl = document.getElementById('numerals');
+numeralsEl.addEventListener('change', function() { s.numerals = Number(numeralsEl.value); draw(); });
+['ticks', 'seconds', 'shadow'].forEach(function(k) {
+  var el = document.getElementById(k);
+  el.addEventListener('change', function() { s[k] = el.checked; draw(); });
+});
+if (!SCREEN.color) document.getElementById('shadow-row').style.display = 'none';
+
+// Fill in the saved settings.
+SLIDERS.forEach(function(d) { set(d.key, s[d.key]); });
+COLORS.forEach(function(d) { setColor(d.key, s[d.key]); });
+numeralsEl.value = String(s.numerals);
+['ticks', 'seconds', 'shadow'].forEach(function(k) { document.getElementById(k).checked = !!s[k]; });
+draw();
+
+// ----- Shuffle -----
+var RANGE_FMT = {
+  yaw: function(v) { return v === 0 ? '0°' : Math.abs(v) + '° ' + (v > 0 ? 'right' : 'left'); },
+  pitch: function(v) { return v === 0 ? '0°' : Math.abs(v) + '° ' + (v > 0 ? 'above' : 'below'); },
+  zoom: function(v) { return v + '%'; },
+  pan_x: function(v) { return v === 0 ? 'centre' : Math.abs(v) + '% ' + (v > 0 ? 'right' : 'left'); },
+  pan_y: function(v) { return v === 0 ? 'centre' : Math.abs(v) + '% ' + (v > 0 ? 'up' : 'down'); },
+  persp: function(v) { return String(v); }
+};
+var RANGE_LABEL = { yaw: 'Left / right angle', pitch: 'Up / down angle', zoom: 'Size',
+                    pan_x: 'Horizontal position', pan_y: 'Vertical position', persp: 'Perspective' };
+var PARTS = [
+  { bit: 1, label: 'Angle', ranges: ['yaw', 'pitch'] },
+  { bit: 2, label: 'Size', ranges: ['zoom'] },
+  { bit: 4, label: 'Position', ranges: ['pan_x', 'pan_y'] },
+  { bit: 8, label: 'Perspective', ranges: ['persp'] },
+  { bit: 16, label: 'Colours', presets: true }
+];
+var PRESET_LIST = SCREEN.color ? PRESETS : BW_PRESETS;
+function limits(key) {
+  for (var i = 0; i < SLIDERS.length; i++) if (SLIDERS[i].key === key) return SLIDERS[i];
+}
+
+var partsEl = document.getElementById('parts');
+PARTS.forEach(function(part) {
+  var wrap = document.createElement('div');
+  wrap.innerHTML = '<div class="row" style="border-top:1px solid var(--line)"><span>' + part.label +
+    '</span><input type="checkbox" class="toggle"></div><div class="sub"></div>';
+  var box = wrap.querySelector('input'), sub = wrap.querySelector('.sub');
+  (part.ranges || []).forEach(function(key) {
+    var d = limits(key);
+    var row = document.createElement('div');
+    row.className = 'row slider pair';
+    row.innerHTML = '<div class="top"><span>' + RANGE_LABEL[key] + '</span><span class="val"></span></div>' +
+      '<label><span>From</span><input type="range" min="' + d.min + '" max="' + d.max + '"></label>' +
+      '<label><span>To</span><input type="range" min="' + d.min + '" max="' + d.max + '"></label>';
+    var ins = row.querySelectorAll('input'), val = row.querySelector('.val');
+    function show() {
+      ins[0].value = s[key + '_min'];
+      ins[1].value = s[key + '_max'];
+      val.textContent = s[key + '_min'] === s[key + '_max'] ? RANGE_FMT[key](s[key + '_min']) :
+        RANGE_FMT[key](s[key + '_min']) + ' to ' + RANGE_FMT[key](s[key + '_max']);
+    }
+    ins[0].addEventListener('input', function() {  // From can't pass To, and the other way round
+      s[key + '_min'] = Number(ins[0].value);
+      if (s[key + '_min'] > s[key + '_max']) s[key + '_max'] = s[key + '_min'];
+      show(); tryShuffle();
+    });
+    ins[1].addEventListener('input', function() {
+      s[key + '_max'] = Number(ins[1].value);
+      if (s[key + '_max'] < s[key + '_min']) s[key + '_min'] = s[key + '_max'];
+      show(); tryShuffle();
+    });
+    show();
+    sub.appendChild(row);
+  });
+  if (part.presets) {
+    sub.innerHTML = '<div class="note" style="padding:0">Pick from these colour presets:</div>';
+    var chips = document.createElement('div');
+    chips.className = 'chips';
+    PRESET_LIST.forEach(function(p, i) {
+      var b = document.createElement('button');
+      b.textContent = p.name;
+      b.classList.toggle('on', !!(s.presets & (1 << i)));
+      b.addEventListener('click', function() {
+        var next = s.presets ^ (1 << i);
+        if (!next) return;  // keep at least one
+        s.presets = next;
+        b.classList.toggle('on', !!(s.presets & (1 << i)));
+        tryShuffle();
+      });
+      chips.appendChild(b);
+    });
+    sub.appendChild(chips);
+  }
+  function showPart() { sub.style.display = box.checked ? '' : 'none'; }
+  box.checked = !!(s.shuffle_what & part.bit);
+  box.addEventListener('change', function() {
+    s.shuffle_what = box.checked ? (s.shuffle_what | part.bit) : (s.shuffle_what & ~part.bit);
+    showPart(); tryShuffle();
+  });
+  showPart();
+  partsEl.appendChild(wrap);
+});
+
+function pick(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+// The same pick as the watch's shuffle().
+function shuffleLook() {
+  var look = JSON.parse(JSON.stringify(s));
+  PARTS.forEach(function(part) {
+    if (!(s.shuffle_what & part.bit)) return;
+    (part.ranges || []).forEach(function(k) { look[k] = pick(s[k + '_min'], s[k + '_max']); });
+    if (part.presets) {
+      var allowed = PRESET_LIST.filter(function(p, i) { return s.presets & (1 << i); });
+      var p = allowed[pick(0, allowed.length - 1)];
+      COLORS.forEach(function(d) { look[d.key] = p[d.key]; });
+    }
+  });
+  return look;
+}
+function tryShuffle() {
+  if (!s.shuffle_every || !s.shuffle_what) { draw(); return; }
+  shuffled = shuffleLook();
+  paint();
+}
+document.getElementById('try').addEventListener('click', tryShuffle);
+
+var everyEl = document.getElementById('shuffle_every');
+function showShuffle() {
+  var on = s.shuffle_every > 0;
+  document.getElementById('shuffle-body').style.display = on ? '' : 'none';
+  document.getElementById('shuffle-note').style.display = on ? '' : 'none';
+}
+everyEl.value = String(s.shuffle_every);
+everyEl.addEventListener('change', function() {
+  s.shuffle_every = Number(everyEl.value);
+  showShuffle(); tryShuffle();
+});
+showShuffle();
+
+document.getElementById('save').addEventListener('click', function() {
+  document.location = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(s));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+{
+  "name": "wall-clock",
+  "author": "CATEIN",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Wall Clock",
+    "uuid": "3ba40825-ad70-461e-a330-25a369a5e5e4",
+    "sdkVersion": "3",
+    "targetPlatforms": [
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": [
+      "configurable"
+    ],
+    "resources": {
+      "media": []
+    },
+    "messageKeys": [
+      "WALL",
+      "RIM",
+      "FACE",
+      "MARKS",
+      "HANDS",
+      "SECOND",
+      "YAW",
+      "PITCH",
+      "ZOOM",
+      "PAN_X",
+      "PAN_Y",
+      "PERSPECTIVE",
+      "NUMERALS",
+      "TICKS",
+      "SECONDS",
+      "SHADOW",
+      "SHUFFLE_EVERY",
+      "SHUFFLE_WHAT",
+      "YAW_MIN",
+      "YAW_MAX",
+      "PITCH_MIN",
+      "PITCH_MAX",
+      "ZOOM_MIN",
+      "ZOOM_MAX",
+      "PAN_X_MIN",
+      "PAN_X_MAX",
+      "PAN_Y_MIN",
+      "PAN_Y_MAX",
+      "PERSP_MIN",
+      "PERSP_MAX",
+      "PRESETS"
+    ],
+    "enableMultiJS": true
+  }
+}
