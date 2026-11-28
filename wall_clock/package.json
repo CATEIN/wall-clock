@@ -1,7 +1,7 @@
 {
   "name": "wall-clock",
   "author": "CATEIN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "keywords": [
     "pebble-app"
   ],
@@ -26,7 +26,14 @@
       "configurable"
     ],
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
     },
     "messageKeys": [
       "WALL",

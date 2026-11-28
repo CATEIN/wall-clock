@@ -6,7 +6,7 @@ Copy these into the repebble developer portal (or pass them to `pebble publish`,
 - **Type:** Watchface
 - **Platforms:** Pebble Time (basalt), Pebble Time Round (chalk), Pebble 2 (diorite),
   Pebble Time 2 (emery), Pebble 2 Duo (flint), Pebble Round 2 (gabbro)
-- **Version:** 1.0.0
+- **Version:** 1.0.1
 - **Source:** https://github.com/CATEIN/wall-clock
 - **Store page:** https://apps.rePebble.com/0846838e411e4a0d8ad079d8
 - **Icons:** `icon_large.png` (144×144), `icon_small.png` (48×48)
@@ -36,6 +36,10 @@ move with the angle.
 - Works on every Pebble from the Pebble Time on, in black and white on the Pebble 2 and 2 Duo.
 
 Open source (MIT) on GitHub.
+
+## Release notes (1.0.1)
+
+Adds the menu icon.
 
 ## Release notes (1.0.0)
 

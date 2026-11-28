@@ -62,6 +62,7 @@ tools/emu_settings.sh        (WSL) send settings to the emulator and screenshot,
 tools/store_shots.sh         (WSL) store screenshots and GIF frames for every watch into build/shots
 tools/store_art.py           store/screenshots and icons from those shots
 tools/banner.py              store/banner.png, drawn with the face's 3D model (headless Edge)
+tools/make_icon.py           wall_clock/resources/images/menu_icon.png, the 25x25 menu icon
 store/                       app store listing text, icons, banner, screenshots and GIFs
 ```
 
