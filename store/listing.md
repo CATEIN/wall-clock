@@ -8,6 +8,7 @@ Copy these into the repebble developer portal (or pass them to `pebble publish`,
   Pebble Time 2 (emery), Pebble 2 Duo (flint), Pebble Round 2 (gabbro)
 - **Version:** 1.0.0
 - **Source:** https://github.com/CATEIN/wall-clock
+- **Store page:** https://apps.rePebble.com/0846838e411e4a0d8ad079d8
 - **Icons:** `icon_large.png` (144×144), `icon_small.png` (48×48)
 - **Banner:** `banner.png` (720×320)
 - **Screenshots:** `screenshots/<platform>_N.png`, 5 per platform

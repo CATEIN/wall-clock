@@ -11,6 +11,8 @@ position and colour scheme every 5 minutes.
 | --- | --- | --- |
 | ![](store/screenshots/emery_0_shuffle.gif) | ![](store/screenshots/gabbro_0_shuffle.gif) | ![](store/screenshots/flint_0_shuffle.gif) |
 
+**Get it:** [Wall Clock on the Pebble app store](https://apps.rePebble.com/0846838e411e4a0d8ad079d8)
+
 Runs on Pebble Time (`basalt`), Time Round (`chalk`), Pebble 2 (`diorite`), Time 2 (`emery`),
 2 Duo (`flint`) and Round 2 (`gabbro`). The black and white watches leave out shading and shadows.
 
